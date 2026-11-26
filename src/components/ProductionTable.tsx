@@ -27,13 +27,18 @@ export function ProductionTable({
       </div>
 
       {/* Responsive table */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
+      <div className="w-full overflow-x-auto">
+        <table className="w-full table-fixed border-collapse text-left">
+          <colgroup>
+            <col className="w-[42%] sm:w-[44%]" />
+            <col className="w-[34%] sm:w-[34%]" />
+            <col className="w-[24%] sm:w-[22%]" />
+          </colgroup>
           <thead>
-            <tr className="border-b border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              <th className="py-2.5 pl-3.5 pr-2 sm:pl-4">Item &amp; Rate</th>
-              <th className="py-2.5 px-2 sm:px-3">Building</th>
-              <th className="py-2.5 pl-2 pr-3.5 sm:pr-4">
+            <tr className="border-b border-border bg-muted/40 text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <th className="py-2.5 pl-2.5 pr-1.5 sm:pl-4 sm:pr-2">Item &amp; Rate</th>
+              <th className="py-2.5 px-1.5 sm:px-3">Building</th>
+              <th className="py-2.5 pl-1.5 pr-2.5 sm:pl-2 sm:pr-4">
                 Belts ({belt.itemsPerMinute}/m)
               </th>
             </tr>
@@ -54,8 +59,8 @@ export function ProductionTable({
                   )}
                 >
                   {/* Item + items/min */}
-                  <td className="py-2.5 pl-3.5 pr-2 sm:pl-4 align-middle">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <td className="py-2.5 pl-2.5 pr-1.5 sm:pl-4 sm:pr-2 align-middle">
+                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => onSelectTarget(row.itemId)}
@@ -66,14 +71,15 @@ export function ProductionTable({
                           src={row.item.icon}
                           alt={row.item.name}
                           size="md"
+                          className="size-8 sm:size-9"
                         />
                       </button>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 flex-wrap">
                           <button
                             type="button"
                             onClick={() => onSelectTarget(row.itemId)}
-                            className="truncate text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors text-left cursor-pointer"
+                            className="truncate max-w-full text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors text-left cursor-pointer"
                           >
                             {row.item.name}
                           </button>
@@ -90,7 +96,7 @@ export function ProductionTable({
                         </div>
                         <div className="mt-0.5 text-xs sm:text-sm font-semibold text-primary tabular-nums">
                           {formatRate(row.itemsPerMin)}
-                          <span className="ml-0.5 text-[11px] font-normal text-muted-foreground">
+                          <span className="ml-0.5 text-[10px] sm:text-[11px] font-normal text-muted-foreground">
                             /min
                           </span>
                         </div>
@@ -99,26 +105,27 @@ export function ProductionTable({
                   </td>
 
                   {/* Building icon + count */}
-                  <td className="py-2.5 px-2 sm:px-3 align-middle">
+                  <td className="py-2.5 px-1.5 sm:px-3 align-middle">
                     {row.building ? (
-                      <div className="flex items-center gap-2 sm:gap-2.5">
+                      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                         <GameIcon
                           src={row.building.icon}
                           alt={row.building.name}
                           size="sm"
+                          className="size-6 sm:size-7"
                         />
-                        <div className="min-w-0">
-                          <div className="flex items-baseline gap-1.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-1">
                             <span className="text-sm sm:text-base font-semibold tabular-nums">
                               {row.buildingsCeil}
                             </span>
                             {showExactBuildings && (
-                              <span className="text-[11px] text-muted-foreground tabular-nums">
+                              <span className="text-[10px] sm:text-[11px] text-muted-foreground tabular-nums truncate">
                                 ({formatExact(row.buildingsExact)})
                               </span>
                             )}
                           </div>
-                          <p className="truncate max-w-[115px] sm:max-w-[200px] text-[11px] text-muted-foreground leading-tight">
+                          <p className="truncate text-[11px] text-muted-foreground leading-tight">
                             {row.building.name}
                           </p>
                         </div>
@@ -129,18 +136,19 @@ export function ProductionTable({
                   </td>
 
                   {/* Belt icon + total belts (count to the right, fractional amount on second line) */}
-                  <td className="py-2.5 pl-2 pr-3.5 sm:pr-4 align-middle">
-                    <div className="flex items-center gap-2">
+                  <td className="py-2.5 pl-1.5 pr-2.5 sm:pl-2 sm:pr-4 align-middle">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <GameIcon
                         src={belt.icon}
                         alt={belt.name}
                         size="sm"
+                        className="size-6 sm:size-7"
                       />
                       <div className="min-w-0 leading-tight">
                         <div className="text-sm sm:text-base font-semibold tabular-nums">
                           {row.beltsCeil}
                         </div>
-                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                        <p className="text-[10px] sm:text-[11px] text-muted-foreground tabular-nums truncate">
                           {showExactBelts
                             ? `(${formatExact(row.beltsExact)})`
                             : row.beltsCeil === 1
