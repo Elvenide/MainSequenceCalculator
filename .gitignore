@@ -1,0 +1,7 @@
+node_modules/
+dist/
+scripts/extract/bin/
+scripts/extract/obj/
+scripts/extract/mappings.usmap
+.DS_Store
+*.local
