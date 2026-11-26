@@ -19,8 +19,9 @@ export function Header({
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-3 sm:px-6">
         <div className="min-w-0">
           <h1 className="truncate text-sm sm:text-base font-semibold tracking-tight">
-            Elvenide&rsquo;s Main Sequence{" "}
-            <span className="text-primary">Calculator</span>
+            Elvenide&rsquo;s{" "}
+            <span className="text-primary">Main Sequence</span>{" "}
+            Calculator
           </h1>
           <p className="hidden sm:block text-[11px] text-muted-foreground leading-none mt-0.5">
             Production planner &amp; research requirements

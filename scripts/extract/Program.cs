@@ -292,8 +292,14 @@ foreach (var f in msFiles.Where(k => k.StartsWith("MainSequence/Content/Data/Bui
 
     if (powerMw == 0 && cdoPowerRate > 0) powerMw = Math.Round(cdoPowerRate * 0.3, 2);
     if (maxProgress > 0 && beltSpeed == 0) beltSpeed = Math.Round(1800.0 / maxProgress, 2);
-    if (!string.IsNullOrEmpty(crafterId) && id != "DAT_WorkbenchMachine")
-        crafterToBuildable[crafterId] = id;
+    if (!string.IsNullOrEmpty(crafterId) && id != "DAT_WorkbenchMachine" && id != "DAT_TradeConsole")
+    {
+        // Prefer exact suffix match (e.g. CRAFT_Assembler -> DAT_Assembler) and don't overwrite a better match
+        var crafterSuffix = crafterId.Replace("CRAFT_", "");
+        var isExactMatch = id.Equals($"DAT_{crafterSuffix}", StringComparison.OrdinalIgnoreCase);
+        if (isExactMatch || !crafterToBuildable.ContainsKey(crafterId))
+            crafterToBuildable[crafterId] = id;
+    }
 
     if (id.Contains("SolarPanel", StringComparison.OrdinalIgnoreCase) || id.Contains("Reactor", StringComparison.OrdinalIgnoreCase))
     {
