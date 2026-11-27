@@ -15,17 +15,14 @@ export function Header({
   hasCustomSettings,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/60 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-3 sm:px-6">
         <div className="min-w-0">
-          <h1 className="truncate text-sm sm:text-base font-semibold tracking-tight">
+          <a href="https://mscalc.elvenide.com" className="truncate text-sm sm:text-base font-semibold tracking-tight block transition-all hover:scale-105">
             Elvenide&rsquo;s{" "}
             <span className="text-primary">Main Sequence</span>{" "}
             Calculator
-          </h1>
-          <p className="hidden sm:block text-[11px] text-muted-foreground leading-none mt-0.5">
-            Production planner &amp; research requirements
-          </p>
+          </a>
         </div>
 
         <div className="flex items-center gap-1.5">

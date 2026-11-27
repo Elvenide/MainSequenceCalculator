@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, FlaskConical, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import { Check, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameIcon } from "@/components/GameIcon";
 import { gameData } from "@/data";
@@ -148,7 +148,6 @@ export function ResearchTree({
     return (
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <FlaskConical className="size-4 text-primary" />
           Required Research Tree
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
@@ -165,7 +164,6 @@ export function ResearchTree({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5 sm:px-4">
         <div className="flex items-center gap-2 min-w-0">
-          <FlaskConical className="size-4 shrink-0 text-primary" />
           <h2 className="text-sm font-semibold tracking-tight truncate">
             Required Research Tree
           </h2>
@@ -259,27 +257,15 @@ export function ResearchTree({
           >
             {layout.edges.map((edge) => {
               const midX = (edge.x1 + edge.x2) / 2;
-              const fromDone =
-                gameData.researches[edge.fromId]?.startUnlocked ||
-                completedIds.has(edge.fromId);
-              const toDone =
-                gameData.researches[edge.toId]?.startUnlocked ||
-                completedIds.has(edge.toId);
               const d = `M ${edge.x1} ${edge.y1} C ${midX} ${edge.y1}, ${midX} ${edge.y2}, ${edge.x2} ${edge.y2}`;
               return (
                 <path
                   key={edge.id}
                   d={d}
                   fill="none"
-                  stroke={
-                    fromDone && toDone
-                      ? "#10b981"
-                      : fromDone
-                        ? "var(--primary)"
-                        : "var(--border)"
-                  }
-                  strokeWidth={fromDone ? 2.25 : 1.75}
-                  strokeOpacity={fromDone ? 0.9 : 0.9}
+                  stroke={"var(--muted-foreground)"}
+                  strokeWidth={1.75}
+                  strokeOpacity={0.9}
                 />
               );
             })}
@@ -307,7 +293,7 @@ export function ResearchTree({
                     ? "border-emerald-500/60 bg-emerald-500/10"
                     : isDirect
                       ? "border-primary/70 bg-card hover:border-primary"
-                      : "border-border bg-card hover:border-primary/50"
+                      : "border-muted-foreground/50 bg-card hover:border-primary/50"
                 )}
               >
                 <div className="flex items-start gap-2 min-w-0">

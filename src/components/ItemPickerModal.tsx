@@ -56,7 +56,7 @@ export function ItemPickerModal({
         <DialogHeader>
           <DialogTitle>Select Target Item</DialogTitle>
           <DialogDescription>
-            Choose an item from Main Sequence to calculate its full production chain.
+            Calculate the production chain of any item.
           </DialogDescription>
         </DialogHeader>
 

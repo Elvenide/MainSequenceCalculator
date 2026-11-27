@@ -72,7 +72,7 @@ export function SettingsModal({
         <DialogHeader>
           <DialogTitle>Production Settings</DialogTitle>
           <DialogDescription>
-            Configure mining buildings, extraction rates, crafting speed bonuses, and alternate recipes.
+            Tweak the production breakdown for your situation.
           </DialogDescription>
         </DialogHeader>
 
@@ -115,7 +115,7 @@ export function SettingsModal({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-muted-foreground">
-                  Mining Rate / Building (items/min)
+                  Mining Rate (items/min)
                 </label>
                 <Input
                   type="number"
@@ -240,7 +240,7 @@ export function SettingsModal({
             <div className="space-y-0.5">
               <p className="text-sm font-medium">Prefer Enriched Ore Refining</p>
               <p className="text-xs text-muted-foreground">
-                Use Enriched Titanium, Nickel, and Cobalt ore recipes for plate production.
+                Use mid-game enriched ore recipes for plate production.
               </p>
             </div>
             <Switch
@@ -252,7 +252,7 @@ export function SettingsModal({
           {/* Alternate & Synthesis Recipes */}
           <div className="space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Alternate &amp; Synthesis Recipes
+              Alternate &amp; Synthesized Recipes
             </h3>
             <div className="space-y-2">
               {itemsWithAlternates.map(({ item, recipes, isRaw }) => {
