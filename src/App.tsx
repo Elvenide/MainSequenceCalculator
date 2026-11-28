@@ -125,6 +125,7 @@ export function App() {
 
   const hasCustomSettings = useMemo(() => {
     return (
+      settings.beltId !== DEFAULT_SETTINGS.beltId ||
       settings.minerType !== DEFAULT_SETTINGS.minerType ||
       settings.customMinerRate !== null ||
       settings.gasExtractorRate !== DEFAULT_SETTINGS.gasExtractorRate ||
@@ -247,7 +248,7 @@ export function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
         {/* Target Item Cards + Add Target Button */}
         <div className="space-y-2.5">
-          {targets.map((target, idx) => {
+          {targets.map((target) => {
             const item = gameData.items[target.itemId] ?? selectableItems[0];
             if (!item) return null;
             return (
@@ -265,9 +266,6 @@ export function App() {
                   updateTarget(target.uid, (t) => ({ ...t, buildingsInput: val }))
                 }
                 settings={settings}
-                showBeltSelector={idx === 0}
-                beltId={settings.beltId}
-                onBeltChange={(beltId) => setSettings((s) => ({ ...s, beltId }))}
                 onOpenItemPicker={() => setPickerTargetUid(target.uid)}
                 canRemove={targets.length > 1}
                 onRemove={() => handleRemoveTarget(target.uid)}

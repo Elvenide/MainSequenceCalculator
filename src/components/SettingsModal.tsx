@@ -63,7 +63,7 @@ export function SettingsModal({
   }
 
   function handleReset() {
-    onChange({ ...DEFAULT_SETTINGS, beltId: settings.beltId });
+    onChange({ ...DEFAULT_SETTINGS });
   }
 
   return (
@@ -77,6 +77,39 @@ export function SettingsModal({
         </DialogHeader>
 
         <div className="overflow-y-auto pr-1 -mr-1 space-y-5 max-h-[65dvh]">
+          {/* Logistics */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Logistics
+            </h3>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Logistic Belt Tier
+              </label>
+              <Select
+                value={settings.beltId}
+                onValueChange={(v) => update({ beltId: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {gameData.belts.map((belt) => (
+                    <SelectItem key={belt.id} value={belt.id}>
+                      <span className="flex items-center gap-2">
+                        <GameIcon src={belt.icon} alt={belt.name} size="xs" />
+                        <span>{belt.name}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          ({belt.itemsPerMinute}/min)
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           {/* Mining & Extraction */}
           <div className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-primary">
