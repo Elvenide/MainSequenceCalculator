@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GameIcon } from "@/components/GameIcon";
@@ -19,6 +19,13 @@ const COL_GAP = 64;
 const ROW_GAP = 18;
 const PAD = 24;
 
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 2.0;
+
+function clampZoom(z: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+}
+
 export function ResearchTree({
   nodes,
   completedIds,
@@ -27,6 +34,20 @@ export function ResearchTree({
 }: ResearchTreeProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+  zoomRef.current = zoom;
+  panRef.current = pan;
+
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    startPan: { x: number; y: number };
+    startMid: { x: number; y: number };
+  } | null>(null);
+
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -35,6 +56,36 @@ export function ResearchTree({
     origX: number;
     origY: number;
   }>({ active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 });
+
+  // Non-passive wheel listener so hover-scrolling zooms the tree without scrolling the page
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+
+    function handleWheel(e: WheelEvent) {
+      e.preventDefault();
+      const rect = el!.getBoundingClientRect();
+      const cursorX = e.clientX - rect.left;
+      const cursorY = e.clientY - rect.top;
+
+      const prevZoom = zoomRef.current;
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      const nextZoom = clampZoom(prevZoom * factor);
+      if (Math.abs(nextZoom - prevZoom) < 1e-4) return;
+
+      const prevPan = panRef.current;
+      const ratio = nextZoom / prevZoom;
+      const nextPan = {
+        x: cursorX - (cursorX - prevPan.x) * ratio,
+        y: cursorY - (cursorY - prevPan.y) * ratio,
+      };
+      setZoom(nextZoom);
+      setPan(nextPan);
+    }
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [nodes.length]);
 
   // Compute node positions grouped by topological depth
   const layout = useMemo(() => {
@@ -110,19 +161,63 @@ export function ResearchTree({
   );
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    // Allow dragging from anywhere inside the canvas
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: pan.x,
-      origY: pan.y,
-    };
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (pointersRef.current.size === 2) {
+      // Begin two-finger pinch zoom
+      const [p1, p2] = [...pointersRef.current.values()];
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const mid = {
+        x: (p1.x + p2.x) / 2 - rect.left,
+        y: (p1.y + p2.y) / 2 - rect.top,
+      };
+      pinchRef.current = {
+        startDist: Math.max(1, dist),
+        startZoom: zoomRef.current,
+        startPan: panRef.current,
+        startMid: mid,
+      };
+      dragRef.current.active = false;
+      dragRef.current.moved = true;
+    } else if (pointersRef.current.size === 1) {
+      pinchRef.current = null;
+      dragRef.current = {
+        active: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: panRef.current.x,
+        origY: panRef.current.y,
+      };
+    }
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const [p1, p2] = [...pointersRef.current.values()];
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const mid = {
+        x: (p1.x + p2.x) / 2 - rect.left,
+        y: (p1.y + p2.y) / 2 - rect.top,
+      };
+      const { startDist, startZoom, startPan, startMid } = pinchRef.current;
+      const nextZoom = clampZoom(startZoom * (dist / startDist));
+      const ratio = nextZoom / startZoom;
+      const nextPan = {
+        x: mid.x - (startMid.x - startPan.x) * ratio,
+        y: mid.y - (startMid.y - startPan.y) * ratio,
+      };
+      setZoom(nextZoom);
+      setPan(nextPan);
+      return;
+    }
+
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
@@ -133,9 +228,25 @@ export function ResearchTree({
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    dragRef.current.active = false;
+    pointersRef.current.delete(e.pointerId);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (pointersRef.current.size === 1) {
+      const [remaining] = [...pointersRef.current.values()];
+      dragRef.current = {
+        active: true,
+        moved: true,
+        startX: remaining.x,
+        startY: remaining.y,
+        origX: panRef.current.x,
+        origY: panRef.current.y,
+      };
+    } else {
+      dragRef.current.active = false;
     }
   }
 
@@ -189,7 +300,7 @@ export function ResearchTree({
             variant="outline"
             size="icon"
             className="size-7"
-            onClick={() => setZoom((z) => Math.max(0.55, +(z - 0.15).toFixed(2)))}
+            onClick={() => setZoom((z) => clampZoom(+(z - 0.15).toFixed(2)))}
             aria-label="Zoom out"
           >
             <Minus className="size-3.5" />
@@ -198,7 +309,7 @@ export function ResearchTree({
             variant="outline"
             size="icon"
             className="size-7"
-            onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.15).toFixed(2)))}
+            onClick={() => setZoom((z) => clampZoom(+(z + 0.15).toFixed(2)))}
             aria-label="Zoom in"
           >
             <Plus className="size-3.5" />
@@ -218,12 +329,13 @@ export function ResearchTree({
 
       {/* Hint */}
       <div className="flex items-center justify-between bg-muted/30 px-3.5 py-1.5 text-[11px] text-muted-foreground border-b border-border/60">
-        <span>Tap any research to mark it completed. Drag to pan.</span>
+        <span>Tap to mark completed. Drag to pan, scroll or pinch to zoom.</span>
         <span className="tabular-nums hidden sm:inline">{Math.round(zoom * 100)}%</span>
       </div>
 
       {/* Pannable / Zoomable Canvas */}
       <div
+        ref={canvasRef}
         className="relative overflow-hidden bg-background/60 select-none touch-none cursor-grab active:cursor-grabbing"
         style={{ height: canvasHeight }}
         onPointerDown={handlePointerDown}
