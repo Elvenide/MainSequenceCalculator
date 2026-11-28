@@ -15,6 +15,7 @@ import {
   formatRate,
   getOutputPerMinPerBuilding,
 } from "@/lib/calculator";
+import { decodeStateFromSearch, encodeStateToSearch } from "@/lib/urlState";
 import type { CalculatorSettings } from "@/types/game";
 
 const THEME_STORAGE_KEY = "ms-calc-theme";
@@ -49,17 +50,29 @@ function makeUid(): string {
 }
 
 export function App() {
+  const initialFromUrl = useMemo(
+    () => decodeStateFromSearch(window.location.search),
+    []
+  );
+
   const [theme, setTheme] = useState<"dark" | "light">(getInitialTheme);
-  const [targets, setTargets] = useState<TargetEntry[]>(() => [
-    {
-      uid: makeUid(),
-      itemId: DEFAULT_ITEM_ID,
-      rateInput: "10",
-      buildingsInput: "2",
-      inputMode: "rate",
-    },
-  ]);
-  const [settings, setSettings] = useState<CalculatorSettings>(DEFAULT_SETTINGS);
+  const [targets, setTargets] = useState<TargetEntry[]>(() => {
+    if (initialFromUrl.targets && initialFromUrl.targets.length > 0) {
+      return initialFromUrl.targets.map((t) => ({ uid: makeUid(), ...t }));
+    }
+    return [
+      {
+        uid: makeUid(),
+        itemId: DEFAULT_ITEM_ID,
+        rateInput: "10",
+        buildingsInput: "2",
+        inputMode: "rate",
+      },
+    ];
+  });
+  const [settings, setSettings] = useState<CalculatorSettings>(
+    () => initialFromUrl.settings
+  );
   const [pickerTargetUid, setPickerTargetUid] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [completedResearches, setCompletedResearches] = useState<Set<string>>(
@@ -185,6 +198,40 @@ export function App() {
     });
   }
 
+  // Sync compact calculation state to URL query parameters
+  useEffect(() => {
+    const nextSearch = encodeStateToSearch(targets, settings);
+    if (window.location.search !== nextSearch) {
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [targets, settings]);
+
+  async function handleShareLink(): Promise<boolean> {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch {
+      // fallback below
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const activePickerTarget = targets.find((t) => t.uid === pickerTargetUid) ?? null;
 
   return (
@@ -193,6 +240,7 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
         onOpenSettings={() => setSettingsOpen(true)}
+        onShare={handleShareLink}
         hasCustomSettings={hasCustomSettings}
       />
 
