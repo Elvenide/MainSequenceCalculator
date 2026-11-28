@@ -536,8 +536,18 @@ var miningConfig = new
     asteroidMinerRatePerMin = 60.0
 };
 
-// 10. Export all referenced Texture2D icons as PNGs
-int exportedIcons = 0, failedIcons = 0;
+// Helper: IEC 61966-2-1 linear [0..1] -> sRGB byte [0..255]
+byte LinearToSrgbByte(float c)
+{
+    c = Math.Clamp(c, 0f, 1f);
+    float s = c <= 0.0031308f
+        ? 12.92f * c
+        : 1.055f * MathF.Pow(c, 1f / 2.4f) - 0.055f;
+    return (byte)Math.Clamp((int)MathF.Round(s * 255f), 0, 255);
+}
+
+// 10. Export all referenced Texture2D icons as PNGs (converting linear HDR/non-sRGB textures to sRGB)
+int exportedIcons = 0, failedIcons = 0, gammaConverted = 0;
 foreach (var (iconId, assetPath) in iconPathsToExport)
 {
     var outFile = Path.Combine(iconsOutDir, $"{iconId}.png");
@@ -552,9 +562,26 @@ foreach (var (iconId, assetPath) in iconPathsToExport)
             continue;
         }
         using var bitmap = ctex.ToSkBitmap();
+        if (!tex.SRGB)
+        {
+            // UE5 stores IconRender textures as linear PF_FloatRGBA (SRGB=false); convert RGB to sRGB for browser display
+            for (int y = 0; y < bitmap.Height; y++)
+            {
+                for (int x = 0; x < bitmap.Width; x++)
+                {
+                    var px = bitmap.GetPixel(x, y);
+                    if (px.Alpha == 0) continue;
+                    var r = LinearToSrgbByte(px.Red / 255f);
+                    var g = LinearToSrgbByte(px.Green / 255f);
+                    var b = LinearToSrgbByte(px.Blue / 255f);
+                    bitmap.SetPixel(x, y, new SKColor(r, g, b, px.Alpha));
+                }
+            }
+            gammaConverted++;
+        }
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 95);
-        using var fs = File.OpenWrite(outFile);
+        using var fs = File.Open(outFile, FileMode.Create, FileAccess.Write);
         data.SaveTo(fs);
         exportedIcons++;
     }
@@ -564,6 +591,7 @@ foreach (var (iconId, assetPath) in iconPathsToExport)
         failedIcons++;
     }
 }
+Console.WriteLine($"Gamma-converted (linear -> sRGB): {gammaConverted}/{exportedIcons}");
 
 // 11. Write gameData.json
 var output = new

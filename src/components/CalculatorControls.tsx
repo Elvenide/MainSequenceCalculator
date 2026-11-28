@@ -1,40 +1,81 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { GameIcon } from "@/components/GameIcon";
-import { gameData } from "@/data";
-import type { GameItem } from "@/types/game";
+import { formatRate, getOutputPerMinPerBuilding } from "@/lib/calculator";
+import { cn } from "@/lib/utils";
+import type { CalculatorSettings, GameItem } from "@/types/game";
+
+export type TargetInputMode = "rate" | "buildings";
 
 interface CalculatorControlsProps {
   selectedItem: GameItem;
   rateInput: string;
+  buildingsInput: string;
+  inputMode: TargetInputMode;
+  onInputModeChange: (mode: TargetInputMode) => void;
   onRateChange: (val: string) => void;
-  beltId: string;
-  onBeltChange: (beltId: string) => void;
+  onBuildingsChange: (val: string) => void;
+  settings: CalculatorSettings;
   onOpenItemPicker: () => void;
+  canRemove: boolean;
+  onRemove?: () => void;
 }
 
 export function CalculatorControls({
   selectedItem,
   rateInput,
+  buildingsInput,
+  inputMode,
+  onInputModeChange,
   onRateChange,
-  beltId,
-  onBeltChange,
+  onBuildingsChange,
+  settings,
   onOpenItemPicker,
+  canRemove,
+  onRemove,
 }: CalculatorControlsProps) {
-  const activeBelt = gameData.belts.find((b) => b.id === beltId) ?? gameData.belts[0];
+  const { building, ratePerBuilding } = getOutputPerMinPerBuilding(
+    selectedItem.id,
+    settings
+  );
+
+  const parsedRate = parseFloat(rateInput);
+  const parsedBuildings = parseFloat(buildingsInput);
+
+  const displayedRate =
+    inputMode === "rate"
+      ? rateInput
+      : Number.isFinite(parsedBuildings) && parsedBuildings > 0
+        ? formatRate(parsedBuildings * ratePerBuilding)
+        : "";
+
+  const displayedBuildings =
+    inputMode === "buildings"
+      ? buildingsInput
+      : Number.isFinite(parsedRate) && parsedRate > 0 && ratePerBuilding > 0
+        ? formatRate(parsedRate / ratePerBuilding)
+        : "";
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-sm">
+    <section className="relative rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-sm">
+      {canRemove && onRemove && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onRemove}
+          aria-label={`Remove ${selectedItem.name}`}
+          title={`Remove ${selectedItem.name}`}
+          className="absolute right-2 top-2 size-7 text-muted-foreground hover:text-destructive"
+        >
+          <X className="size-3.5" />
+        </Button>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
         {/* Target Item Select Button (opens modal) */}
-        <div className="sm:col-span-5 space-y-1.5">
+        <div className="sm:col-span-6 space-y-1.5">
           <label className="block text-xs font-medium text-muted-foreground">
             Target Item
           </label>
@@ -53,60 +94,90 @@ export function CalculatorControls({
           </button>
         </div>
 
-        {/* Desired Items / Min */}
-        <div className="sm:col-span-3 space-y-1.5">
-          <label
-            htmlFor="rate-input"
-            className="block text-xs font-medium text-muted-foreground"
-          >
-            Items / Min
-          </label>
-          <Input
-            id="rate-input"
-            type="number"
-            inputMode="decimal"
-            min="0.1"
-            step="any"
-            value={rateInput}
-            onChange={(e) => onRateChange(e.target.value)}
-            placeholder="60"
-            className="h-11 text-base font-medium tabular-nums"
-          />
-        </div>
+        {/* Items/Min <-> Buildings paired inputs with mode toggle */}
+        <div className="sm:col-span-6 grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => onInputModeChange("rate")}
+              className={cn(
+                "flex items-center gap-1 text-xs font-medium transition-colors cursor-pointer",
+                inputMode === "rate"
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span>Items / Min</span>
+            </button>
+            <Input
+              type="number"
+              inputMode="decimal"
+              min="0.1"
+              step="any"
+              value={displayedRate}
+              readOnly={inputMode !== "rate"}
+              onFocus={() => {
+                if (inputMode !== "rate") onInputModeChange("rate");
+              }}
+              onClick={() => {
+                if (inputMode !== "rate") onInputModeChange("rate");
+              }}
+              onChange={(e) => onRateChange(e.target.value)}
+              placeholder="10"
+              className={cn(
+                "h-11 text-base font-medium tabular-nums transition-opacity",
+                inputMode === "rate"
+                  ? "border-primary/60"
+                  : "opacity-60 hover:opacity-85 cursor-pointer bg-muted/40"
+              )}
+            />
+          </div>
 
-        {/* Belt Tier Selector */}
-        <div className="sm:col-span-4 space-y-1.5">
-          <label className="block text-xs font-medium text-muted-foreground">
-            Logistic Belt Tier
-          </label>
-          <Select value={beltId} onValueChange={onBeltChange}>
-            <SelectTrigger className="h-11">
-              <SelectValue>
-                <span className="flex items-center gap-2 min-w-0">
-                  <GameIcon src={activeBelt.icon} alt={activeBelt.name} size="xs" />
-                  <span className="truncate text-sm font-medium">
-                    {activeBelt.name}
-                  </span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                    {activeBelt.itemsPerMinute}/m
-                  </span>
-                </span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {gameData.belts.map((belt) => (
-                <SelectItem key={belt.id} value={belt.id}>
-                  <span className="flex items-center gap-2">
-                    <GameIcon src={belt.icon} alt={belt.name} size="xs" />
-                    <span>{belt.name}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      ({belt.itemsPerMinute}/min)
-                    </span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => onInputModeChange("buildings")}
+              className={cn(
+                "flex items-center gap-1 text-xs font-medium transition-colors cursor-pointer max-w-full",
+                inputMode === "buildings"
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              title={building ? `Number of ${building.name}s` : "Number of buildings"}
+            >
+              {building && (
+                <GameIcon
+                  src={building.icon}
+                  alt={building.name}
+                  size="xs"
+                  className="size-3.5"
+                />
+              )}
+              <span className="truncate">Buildings</span>
+            </button>
+            <Input
+              type="number"
+              inputMode="decimal"
+              min="0.1"
+              step="any"
+              value={displayedBuildings}
+              readOnly={inputMode !== "buildings"}
+              onFocus={() => {
+                if (inputMode !== "buildings") onInputModeChange("buildings");
+              }}
+              onClick={() => {
+                if (inputMode !== "buildings") onInputModeChange("buildings");
+              }}
+              onChange={(e) => onBuildingsChange(e.target.value)}
+              placeholder="1"
+              className={cn(
+                "h-11 text-base font-medium tabular-nums transition-opacity",
+                inputMode === "buildings"
+                  ? "border-primary/60"
+                  : "opacity-60 hover:opacity-85 cursor-pointer bg-muted/40"
+              )}
+            />
+          </div>
         </div>
       </div>
     </section>

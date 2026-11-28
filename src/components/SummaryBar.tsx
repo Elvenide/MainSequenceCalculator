@@ -13,9 +13,9 @@ export function SummaryBar({ result }: SummaryBarProps) {
     (result.powerGenerator?.countCeil ?? 0);
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-sm space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <section className="rounded-xl border border-border bg-card shadow-sm space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3.5 py-2.5 sm:px-4">
+        <h2 className="text-sm font-semibold tracking-tight">
           Factory Summary
         </h2>
         <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
@@ -43,10 +43,10 @@ export function SummaryBar({ result }: SummaryBarProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-2.5 pl-2.5 pr-1.5 sm:pl-4 sm:pr-2">
         {/* Total Buildings by Type */}
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-muted-foreground">
+        <div className="space-y-0.5">
+          <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground py-1">
             Total Buildings Needed
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -93,8 +93,8 @@ export function SummaryBar({ result }: SummaryBarProps) {
 
         {/* Raw Resources / Min */}
         {result.rawSummary.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-muted-foreground">
+          <div className="space-y-0.5">
+            <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground py-1">
               Raw Resources / Min
             </p>
             <div className="flex flex-wrap gap-1.5">
