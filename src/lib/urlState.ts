@@ -66,74 +66,74 @@ export function encodeStateToSearch(
   targets: SerializedTarget[],
   settings: CalculatorSettings
 ): string {
-  const params = new URLSearchParams();
+  const pairs: [string, string][] = [];
 
-  // Compact targets: ItemA:10,ItemB:2b
+  // Compact URL-safe targets: ItemA-10~ItemB-2b (no percent-encoding needed)
   const encodedTargets = targets
     .map((t) => {
       const sId = shortItem(t.itemId);
       if (t.inputMode === "buildings") {
         const b = parseFloat(t.buildingsInput);
         if (!Number.isFinite(b) || b <= 0) return null;
-        return `${sId}:${formatRate(b)}b`;
+        return `${sId}-${formatRate(b)}b`;
       }
       const r = parseFloat(t.rateInput);
       if (!Number.isFinite(r) || r <= 0) return null;
-      return `${sId}:${formatRate(r)}`;
+      return `${sId}-${formatRate(r)}`;
     })
     .filter((x): x is string => x !== null);
 
   if (encodedTargets.length > 0) {
-    params.set("t", encodedTargets.join(","));
+    pairs.push(["t", encodedTargets.join("~")]);
   }
 
   // Belt tier (omit default tier 1)
   const belt = gameData.belts.find((b) => b.id === settings.beltId);
   if (belt && belt.tier !== 1) {
-    params.set("b", String(belt.tier));
+    pairs.push(["b", String(belt.tier)]);
   }
 
   // Miner type
   if (settings.minerType !== DEFAULT_SETTINGS.minerType) {
-    params.set("m", MINER_TO_CODE[settings.minerType]);
+    pairs.push(["m", MINER_TO_CODE[settings.minerType]]);
   }
   if (settings.customMinerRate !== null && settings.customMinerRate > 0) {
-    params.set("mr", formatRate(settings.customMinerRate));
+    pairs.push(["mr", formatRate(settings.customMinerRate)]);
   }
   if (settings.gasExtractorRate !== DEFAULT_SETTINGS.gasExtractorRate) {
-    params.set("gr", formatRate(settings.gasExtractorRate));
+    pairs.push(["gr", formatRate(settings.gasExtractorRate)]);
   }
 
   // Crafting speed multiplier (%)
   const csPct = Math.round(settings.craftingSpeedMultiplier * 100);
   if (csPct !== 100) {
-    params.set("cs", String(csPct));
+    pairs.push(["cs", String(csPct)]);
   }
 
   // Power source & solar efficiency
   if (settings.powerSource !== DEFAULT_SETTINGS.powerSource) {
-    params.set("p", POWER_TO_CODE[settings.powerSource]);
+    pairs.push(["p", POWER_TO_CODE[settings.powerSource]]);
   }
   const sePct = Math.round(settings.solarEfficiency * 100);
   if (sePct !== 100) {
-    params.set("se", String(sePct));
+    pairs.push(["se", String(sePct)]);
   }
 
   // Enriched ore preference
   if (settings.preferEnrichedOre) {
-    params.set("eo", "1");
+    pairs.push(["eo", "1"]);
   }
 
   // Recipe overrides
   const roEntries = Object.entries(settings.recipeOverrides)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([iid, rid]) => `${shortItem(iid)}:${shortRecipe(rid)}`);
+    .map(([iid, rid]) => `${shortItem(iid)}-${shortRecipe(rid)}`);
   if (roEntries.length > 0) {
-    params.set("ro", roEntries.join(","));
+    pairs.push(["ro", roEntries.join("~")]);
   }
 
-  const str = params.toString();
-  return str ? `?${str}` : "";
+  if (pairs.length === 0) return "";
+  return `?${pairs.map(([k, v]) => `${k}=${v}`).join("&")}`;
 }
 
 export function decodeStateFromSearch(search: string): {
@@ -197,11 +197,11 @@ export function decodeStateFromSearch(search: string): {
     settings.preferEnrichedOre = true;
   }
 
-  // Recipe overrides
+  // Recipe overrides (supports both new ~/- and legacy ,/: delimiters)
   const roParam = params.get("ro");
   if (roParam) {
-    for (const part of roParam.split(",")) {
-      const [rawItem, rawRec] = part.split(":");
+    for (const part of roParam.split(/[~,]/)) {
+      const [rawItem, rawRec] = part.split(/[-:]/);
       if (!rawItem || !rawRec) continue;
       const iid = fullItem(rawItem);
       const rid = fullRecipe(rawRec);
@@ -211,13 +211,13 @@ export function decodeStateFromSearch(search: string): {
     }
   }
 
-  // Targets
+  // Targets (supports both new ~/- and legacy ,/: delimiters)
   const tParam = params.get("t");
   let targets: SerializedTarget[] | null = null;
   if (tParam) {
     const parsed: SerializedTarget[] = [];
-    for (const part of tParam.split(",")) {
-      const [rawItem, rawVal] = part.split(":");
+    for (const part of tParam.split(/[~,]/)) {
+      const [rawItem, rawVal] = part.split(/[-:]/);
       if (!rawItem || !rawVal) continue;
       const itemId = fullItem(rawItem);
       if (!itemId) continue;
