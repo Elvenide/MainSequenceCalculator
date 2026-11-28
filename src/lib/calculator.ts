@@ -93,6 +93,25 @@ function getRawBuildingAndRate(
   return { building: minerBuildable, ratePerMin: rate };
 }
 
+/** Returns how many items/min a single producing building outputs for the given item */
+export function getOutputPerMinPerBuilding(
+  itemId: string,
+  settings: CalculatorSettings
+): { ratePerBuilding: number; building: Buildable | null } {
+  const recipe = resolveRecipe(itemId, settings);
+  const speedMult = Math.max(0.1, settings.craftingSpeedMultiplier);
+  if (recipe && recipe.output && recipe.output.amount > 0 && recipe.craftingTime > 0) {
+    const buildableId =
+      recipe.buildableId ??
+      (recipe.crafterId ? gameData.crafterToBuildable[recipe.crafterId] : null);
+    const building = buildableId ? gameData.buildables[buildableId] ?? null : null;
+    const cyclesPerMin = (TICKS_PER_MINUTE / recipe.craftingTime) * speedMult;
+    return { ratePerBuilding: recipe.output.amount * cyclesPerMin, building };
+  }
+  const raw = getRawBuildingAndRate(itemId, settings);
+  return { ratePerBuilding: raw.ratePerMin, building: raw.building };
+}
+
 export function formatExact(n: number): string {
   if (!Number.isFinite(n)) return "0";
   if (Math.abs(n - Math.round(n)) < 1e-4) return String(Math.round(n));

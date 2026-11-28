@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/Header";
-import { CalculatorControls } from "@/components/CalculatorControls";
+import { CalculatorControls, type TargetInputMode } from "@/components/CalculatorControls";
 import { ItemPickerModal } from "@/components/ItemPickerModal";
 import { SettingsModal } from "@/components/SettingsModal";
 import { ProductionTable } from "@/components/ProductionTable";
 import { SummaryBar } from "@/components/SummaryBar";
 import { ResearchTree } from "@/components/ResearchTree";
 import { gameData, selectableItems } from "@/data";
-import { calculateProduction, DEFAULT_SETTINGS } from "@/lib/calculator";
+import {
+  calculateProduction,
+  DEFAULT_SETTINGS,
+  formatRate,
+  getOutputPerMinPerBuilding,
+} from "@/lib/calculator";
 import type { CalculatorSettings } from "@/types/game";
 
 const THEME_STORAGE_KEY = "ms-calc-theme";
@@ -32,6 +37,8 @@ export function App() {
   const [theme, setTheme] = useState<"dark" | "light">(getInitialTheme);
   const [targetItemId, setTargetItemId] = useState<string>(DEFAULT_ITEM_ID);
   const [rateInput, setRateInput] = useState<string>("10");
+  const [buildingsInput, setBuildingsInput] = useState<string>("2");
+  const [inputMode, setInputMode] = useState<TargetInputMode>("rate");
   const [settings, setSettings] = useState<CalculatorSettings>(DEFAULT_SETTINGS);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -54,20 +61,44 @@ export function App() {
     }
   }, [theme]);
 
-  const parsedRate = useMemo(() => {
-    const n = parseFloat(rateInput);
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  }, [rateInput]);
-
   const selectedItem =
     gameData.items[targetItemId] ?? selectableItems[0];
 
+  const effectiveRate = useMemo(() => {
+    if (!selectedItem) return 0;
+    if (inputMode === "rate") {
+      const n = parseFloat(rateInput);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    const b = parseFloat(buildingsInput);
+    if (!Number.isFinite(b) || b <= 0) return 0;
+    const { ratePerBuilding } = getOutputPerMinPerBuilding(selectedItem.id, settings);
+    return b * ratePerBuilding;
+  }, [selectedItem, inputMode, rateInput, buildingsInput, settings]);
+
+  function handleInputModeChange(nextMode: TargetInputMode) {
+    if (nextMode === inputMode || !selectedItem) return;
+    const { ratePerBuilding } = getOutputPerMinPerBuilding(selectedItem.id, settings);
+    if (nextMode === "buildings") {
+      const r = parseFloat(rateInput);
+      if (Number.isFinite(r) && r > 0 && ratePerBuilding > 0) {
+        setBuildingsInput(formatRate(r / ratePerBuilding));
+      }
+    } else {
+      const b = parseFloat(buildingsInput);
+      if (Number.isFinite(b) && b > 0) {
+        setRateInput(formatRate(b * ratePerBuilding));
+      }
+    }
+    setInputMode(nextMode);
+  }
+
   const result = useMemo(
     () =>
-      selectedItem && parsedRate > 0
-        ? calculateProduction(selectedItem.id, parsedRate, settings)
+      selectedItem && effectiveRate > 0
+        ? calculateProduction(selectedItem.id, effectiveRate, settings)
         : null,
-    [selectedItem, parsedRate, settings]
+    [selectedItem, effectiveRate, settings]
   );
 
   const hasCustomSettings = useMemo(() => {
@@ -106,7 +137,12 @@ export function App() {
           <CalculatorControls
             selectedItem={selectedItem}
             rateInput={rateInput}
+            buildingsInput={buildingsInput}
+            inputMode={inputMode}
+            onInputModeChange={handleInputModeChange}
             onRateChange={setRateInput}
+            onBuildingsChange={setBuildingsInput}
+            settings={settings}
             beltId={settings.beltId}
             onBeltChange={(beltId) => setSettings((s) => ({ ...s, beltId }))}
             onOpenItemPicker={() => setPickerOpen(true)}
