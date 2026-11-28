@@ -193,9 +193,13 @@ export interface PowerGeneratorSummary {
   isSolar: boolean;
 }
 
+export interface ProductionTarget {
+  itemId: string;
+  ratePerMin: number;
+}
+
 export interface CalculationResult {
-  targetItem: GameItem;
-  targetRate: number;
+  targets: { item: GameItem; ratePerMin: number }[];
   belt: BeltTier;
   rows: ProductionRow[];
   buildingSummary: BuildingSummaryItem[];

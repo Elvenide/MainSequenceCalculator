@@ -7,6 +7,7 @@ import type {
   CalculatorSettings,
   PowerGeneratorSummary,
   ProductionRow,
+  ProductionTarget,
   Recipe,
   ResearchNodeLayout,
 } from "@/types/game";
@@ -127,13 +128,19 @@ export function formatRate(n: number): string {
 }
 
 export function calculateProduction(
-  targetItemId: string,
-  targetRate: number,
+  targetsInput: ProductionTarget[],
   settings: CalculatorSettings
 ): CalculationResult | null {
-  const targetItem = gameData.items[targetItemId];
-  if (!targetItem || targetRate <= 0 || !Number.isFinite(targetRate)) return null;
+  const validTargets = targetsInput
+    .map((t) => ({
+      item: gameData.items[t.itemId],
+      ratePerMin: t.ratePerMin,
+    }))
+    .filter((t) => Boolean(t.item) && t.ratePerMin > 0 && Number.isFinite(t.ratePerMin));
 
+  if (validTargets.length === 0) return null;
+
+  const targetIdSet = new Set(validTargets.map((t) => t.item.id));
   const belt =
     gameData.belts.find((b) => b.id === settings.beltId) ?? gameData.belts[0];
 
@@ -168,7 +175,9 @@ export function calculateProduction(
     }
   }
 
-  traverse(targetItemId, targetRate, 0, new Set());
+  for (const target of validTargets) {
+    traverse(target.item.id, target.ratePerMin, 0, new Set());
+  }
 
   const speedMult = Math.max(0.1, settings.craftingSpeedMultiplier);
   const rows: ProductionRow[] = [];
@@ -211,7 +220,7 @@ export function calculateProduction(
       item,
       itemsPerMin,
       depth: maxDepth.get(itemId) ?? 0,
-      isTarget: itemId === targetItemId,
+      isTarget: targetIdSet.has(itemId),
       isRaw,
       recipe,
       building,
@@ -308,8 +317,7 @@ export function calculateProduction(
   );
 
   return {
-    targetItem,
-    targetRate,
+    targets: validTargets,
     belt,
     rows,
     buildingSummary,

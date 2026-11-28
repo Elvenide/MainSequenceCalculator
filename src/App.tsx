@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { Header } from "@/components/Header";
 import { CalculatorControls, type TargetInputMode } from "@/components/CalculatorControls";
 import { ItemPickerModal } from "@/components/ItemPickerModal";
@@ -6,6 +7,7 @@ import { SettingsModal } from "@/components/SettingsModal";
 import { ProductionTable } from "@/components/ProductionTable";
 import { SummaryBar } from "@/components/SummaryBar";
 import { ResearchTree } from "@/components/ResearchTree";
+import { Button } from "@/components/ui/button";
 import { gameData, selectableItems } from "@/data";
 import {
   calculateProduction,
@@ -33,14 +35,32 @@ const DEFAULT_ITEM_ID =
   selectableItems[0]?.id ??
   "";
 
+export interface TargetEntry {
+  uid: string;
+  itemId: string;
+  rateInput: string;
+  buildingsInput: string;
+  inputMode: TargetInputMode;
+}
+
+let nextUid = 1;
+function makeUid(): string {
+  return `t-${nextUid++}`;
+}
+
 export function App() {
   const [theme, setTheme] = useState<"dark" | "light">(getInitialTheme);
-  const [targetItemId, setTargetItemId] = useState<string>(DEFAULT_ITEM_ID);
-  const [rateInput, setRateInput] = useState<string>("10");
-  const [buildingsInput, setBuildingsInput] = useState<string>("2");
-  const [inputMode, setInputMode] = useState<TargetInputMode>("rate");
+  const [targets, setTargets] = useState<TargetEntry[]>(() => [
+    {
+      uid: makeUid(),
+      itemId: DEFAULT_ITEM_ID,
+      rateInput: "10",
+      buildingsInput: "2",
+      inputMode: "rate",
+    },
+  ]);
   const [settings, setSettings] = useState<CalculatorSettings>(DEFAULT_SETTINGS);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTargetUid, setPickerTargetUid] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [completedResearches, setCompletedResearches] = useState<Set<string>>(
     () => new Set()
@@ -61,44 +81,33 @@ export function App() {
     }
   }, [theme]);
 
-  const selectedItem =
-    gameData.items[targetItemId] ?? selectableItems[0];
-
-  const effectiveRate = useMemo(() => {
-    if (!selectedItem) return 0;
-    if (inputMode === "rate") {
-      const n = parseFloat(rateInput);
-      return Number.isFinite(n) && n > 0 ? n : 0;
-    }
-    const b = parseFloat(buildingsInput);
-    if (!Number.isFinite(b) || b <= 0) return 0;
-    const { ratePerBuilding } = getOutputPerMinPerBuilding(selectedItem.id, settings);
-    return b * ratePerBuilding;
-  }, [selectedItem, inputMode, rateInput, buildingsInput, settings]);
-
-  function handleInputModeChange(nextMode: TargetInputMode) {
-    if (nextMode === inputMode || !selectedItem) return;
-    const { ratePerBuilding } = getOutputPerMinPerBuilding(selectedItem.id, settings);
-    if (nextMode === "buildings") {
-      const r = parseFloat(rateInput);
-      if (Number.isFinite(r) && r > 0 && ratePerBuilding > 0) {
-        setBuildingsInput(formatRate(r / ratePerBuilding));
-      }
-    } else {
-      const b = parseFloat(buildingsInput);
-      if (Number.isFinite(b) && b > 0) {
-        setRateInput(formatRate(b * ratePerBuilding));
-      }
-    }
-    setInputMode(nextMode);
-  }
+  const resolvedTargets = useMemo(() => {
+    return targets
+      .map((t) => {
+        const item = gameData.items[t.itemId];
+        if (!item) return null;
+        let ratePerMin = 0;
+        if (t.inputMode === "rate") {
+          const n = parseFloat(t.rateInput);
+          ratePerMin = Number.isFinite(n) && n > 0 ? n : 0;
+        } else {
+          const b = parseFloat(t.buildingsInput);
+          if (Number.isFinite(b) && b > 0) {
+            const { ratePerBuilding } = getOutputPerMinPerBuilding(item.id, settings);
+            ratePerMin = b * ratePerBuilding;
+          }
+        }
+        return ratePerMin > 0 ? { itemId: item.id, ratePerMin } : null;
+      })
+      .filter((x): x is { itemId: string; ratePerMin: number } => x !== null);
+  }, [targets, settings]);
 
   const result = useMemo(
     () =>
-      selectedItem && effectiveRate > 0
-        ? calculateProduction(selectedItem.id, effectiveRate, settings)
+      resolvedTargets.length > 0
+        ? calculateProduction(resolvedTargets, settings)
         : null,
-    [selectedItem, effectiveRate, settings]
+    [resolvedTargets, settings]
   );
 
   const hasCustomSettings = useMemo(() => {
@@ -114,6 +123,59 @@ export function App() {
     );
   }, [settings]);
 
+  function updateTarget(uid: string, updater: (t: TargetEntry) => TargetEntry) {
+    setTargets((prev) => prev.map((t) => (t.uid === uid ? updater(t) : t)));
+  }
+
+  function handleTargetModeChange(uid: string, nextMode: TargetInputMode) {
+    updateTarget(uid, (t) => {
+      if (t.inputMode === nextMode) return t;
+      const { ratePerBuilding } = getOutputPerMinPerBuilding(t.itemId, settings);
+      if (nextMode === "buildings") {
+        const r = parseFloat(t.rateInput);
+        const nextB =
+          Number.isFinite(r) && r > 0 && ratePerBuilding > 0
+            ? formatRate(r / ratePerBuilding)
+            : t.buildingsInput;
+        return { ...t, inputMode: nextMode, buildingsInput: nextB };
+      } else {
+        const b = parseFloat(t.buildingsInput);
+        const nextR =
+          Number.isFinite(b) && b > 0
+            ? formatRate(b * ratePerBuilding)
+            : t.rateInput;
+        return { ...t, inputMode: nextMode, rateInput: nextR };
+      }
+    });
+  }
+
+  function handleAddTarget() {
+    const usedIds = new Set(targets.map((t) => t.itemId));
+    const fallbackItem =
+      selectableItems.find((it) => !usedIds.has(it.id) && it.category === "Crafting Items") ??
+      selectableItems.find((it) => !usedIds.has(it.id)) ??
+      selectableItems[0];
+    if (!fallbackItem) return;
+    const { ratePerBuilding } = getOutputPerMinPerBuilding(fallbackItem.id, settings);
+    const defaultRate = 10;
+    const defaultBuildings =
+      ratePerBuilding > 0 ? formatRate(defaultRate / ratePerBuilding) : "1";
+    setTargets((prev) => [
+      ...prev,
+      {
+        uid: makeUid(),
+        itemId: fallbackItem.id,
+        rateInput: String(defaultRate),
+        buildingsInput: defaultBuildings,
+        inputMode: "rate",
+      },
+    ]);
+  }
+
+  function handleRemoveTarget(uid: string) {
+    setTargets((prev) => (prev.length > 1 ? prev.filter((t) => t.uid !== uid) : prev));
+  }
+
   function handleToggleResearch(id: string) {
     setCompletedResearches((prev) => {
       const next = new Set(prev);
@@ -122,6 +184,8 @@ export function App() {
       return next;
     });
   }
+
+  const activePickerTarget = targets.find((t) => t.uid === pickerTargetUid) ?? null;
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
@@ -133,28 +197,61 @@ export function App() {
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
-        {selectedItem && (
-          <CalculatorControls
-            selectedItem={selectedItem}
-            rateInput={rateInput}
-            buildingsInput={buildingsInput}
-            inputMode={inputMode}
-            onInputModeChange={handleInputModeChange}
-            onRateChange={setRateInput}
-            onBuildingsChange={setBuildingsInput}
-            settings={settings}
-            beltId={settings.beltId}
-            onBeltChange={(beltId) => setSettings((s) => ({ ...s, beltId }))}
-            onOpenItemPicker={() => setPickerOpen(true)}
-          />
-        )}
+        {/* Target Item Cards + Add Target Button */}
+        <div className="space-y-2.5">
+          {targets.map((target, idx) => {
+            const item = gameData.items[target.itemId] ?? selectableItems[0];
+            if (!item) return null;
+            return (
+              <CalculatorControls
+                key={target.uid}
+                selectedItem={item}
+                rateInput={target.rateInput}
+                buildingsInput={target.buildingsInput}
+                inputMode={target.inputMode}
+                onInputModeChange={(mode) => handleTargetModeChange(target.uid, mode)}
+                onRateChange={(val) =>
+                  updateTarget(target.uid, (t) => ({ ...t, rateInput: val }))
+                }
+                onBuildingsChange={(val) =>
+                  updateTarget(target.uid, (t) => ({ ...t, buildingsInput: val }))
+                }
+                settings={settings}
+                showBeltSelector={idx === 0}
+                beltId={settings.beltId}
+                onBeltChange={(beltId) => setSettings((s) => ({ ...s, beltId }))}
+                onOpenItemPicker={() => setPickerTargetUid(target.uid)}
+                canRemove={targets.length > 1}
+                onRemove={() => handleRemoveTarget(target.uid)}
+              />
+            );
+          })}
+
+          <div className="flex justify-center pt-0.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={handleAddTarget}
+              aria-label="Add target item"
+              title="Add another target item"
+              className="size-8 rounded-full border-dashed border-border/90 text-muted-foreground hover:text-primary hover:border-primary/60"
+            >
+              <Plus className="size-4" />
+            </Button>
+          </div>
+        </div>
 
         {result ? (
           <>
             <ProductionTable
               rows={result.rows}
               belt={result.belt}
-              onSelectTarget={(id) => setTargetItemId(id)}
+              onSelectTarget={(id) => {
+                if (targets.length > 0) {
+                  updateTarget(targets[0].uid, (t) => ({ ...t, itemId: id }));
+                }
+              }}
             />
             <SummaryBar result={result} />
             <ResearchTree
@@ -208,12 +305,16 @@ export function App() {
         </p>
       </footer>
 
-      {selectedItem && (
+      {activePickerTarget && (
         <ItemPickerModal
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          selectedItemId={selectedItem.id}
-          onSelect={(id) => setTargetItemId(id)}
+          open={Boolean(activePickerTarget)}
+          onOpenChange={(open) => {
+            if (!open) setPickerTargetUid(null);
+          }}
+          selectedItemId={activePickerTarget.itemId}
+          onSelect={(id) =>
+            updateTarget(activePickerTarget.uid, (t) => ({ ...t, itemId: id }))
+          }
         />
       )}
 
